@@ -1,6 +1,7 @@
 """CPU-only rendering for document search. Caller serializes PDFium access."""
 from contextlib import contextmanager
 import pypdfium2 as pdfium
+from PIL import Image, JpegImagePlugin, PngImagePlugin
 
 
 @contextmanager
@@ -19,3 +20,23 @@ def render_page(document, number):
             bitmap.close()
     finally:
         page.close()
+
+
+from pathlib import Path
+import tesserocr
+
+
+def reader():
+    return tesserocr.PyTessBaseAPI(
+        path=str(Path(__file__).resolve().parent / "models"),
+        lang="kor+eng", psm=tesserocr.PSM.SPARSE_TEXT,
+    )
+
+
+def recognize(engine, image):
+    engine.SetImage(image)
+    try:
+        return engine.GetUTF8Text().strip()
+    finally:
+        engine.Clear()
+

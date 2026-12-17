@@ -19,3 +19,17 @@ for name, expected in [
     if not valid(temp):
         raise RuntimeError("Model checksum mismatch: " + name)
     temp.replace(dest)
+
+for lang, expected in [
+    ("kor", "6B85E11D9BBF07863B97B3523B1B112844C43E713DF8B66418A081FD1060B3B2"),
+    ("eng", "7D4322BD2A7749724879683FC3912CB542F19906C83BCC1A52132556427170B2"),
+]:
+    dest = root / (lang + ".traineddata")
+    if dest.exists() and valid(dest):
+        continue
+    temp = dest.with_suffix(".part")
+    urllib.request.urlretrieve(
+        "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/" + dest.name, temp)
+    if not valid(temp):
+        raise RuntimeError("OCR checksum mismatch: " + lang)
+    temp.replace(dest)
