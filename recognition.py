@@ -12,6 +12,13 @@ def render_page(document, number):
         if min(width, height) <= 0:
             raise ValueError("Invalid page dimensions")
         scale = min(3.5, 2800 / max(width, height))
+        # Avoid resampling a full-page scan above its source resolution.
+        image = next(page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]), None)
+        if image is not None:
+            left, bottom, right, top = image.get_pos()
+            if (right-left)*(top-bottom) >= width*height*0.95:
+                native = max(image.get_size()) / max(width, height)
+                scale = min(scale, max(1.5, native))
         bitmap = page.render(scale=scale, grayscale=True)
         try:
             with bitmap.to_pil() as image:
