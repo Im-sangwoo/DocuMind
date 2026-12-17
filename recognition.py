@@ -61,3 +61,18 @@ def read_pages(pdf, data):
                 scanned.append(n + 1)
             pages.append(text)
     return pages, scanned
+
+def read_image(data):
+    from io import BytesIO
+    from PIL import ImageOps
+    with Image.open(BytesIO(data), formats=["JPEG", "PNG"]) as original:
+        if original.width * original.height > 16_000_000:
+            raise ValueError("Image exceeds 16 MP")
+        original.thumbnail((3200, 3200))
+        with ImageOps.exif_transpose(original) as image:
+            if image.mode in ("RGBA", "LA", "P"):
+                rgba = image.convert("RGBA")
+                image = Image.new("RGB", rgba.size, "white")
+                image.paste(rgba, mask=rgba.getchannel("A"))
+            with reader() as engine:
+                return recognize(engine, image.convert("L"))

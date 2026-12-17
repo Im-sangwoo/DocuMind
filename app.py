@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
-from recognition import read_pages
+from recognition import read_pages, read_image
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parent
@@ -86,13 +86,19 @@ def index_pages(pages):
                 generation=bool(os.getenv("GEMINI_API_KEY") and os.getenv("GEMINI_MODEL")))
 
 
+@app.post("/api/document")
 @app.post("/api/pdf")
 def upload(file: UploadFile):
     data = file.file.read(10_485_761)
     if len(data) > 10_485_760:
-        raise HTTPException(413, "10MB 이하 PDF를 선택하세요.")
+        raise HTTPException(413, "10MB 이하 파일을 선택하세요.")
     if not data.startswith(b"%PDF-"):
-        raise HTTPException(422, "PDF 형식을 확인하세요.")
+        with lock:
+            try:
+                text = read_image(data)
+            except Exception as exc:
+                raise HTTPException(422, "PDF 또는 1,600만 화소 이하 PNG, JPG 파일을 선택하세요.") from exc
+            return dict(index_pages([text]), ocr_pages=[1])
     with lock:
         try:
             pdf = PdfReader(io.BytesIO(data))
