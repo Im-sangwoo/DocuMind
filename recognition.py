@@ -40,3 +40,24 @@ def recognize(engine, image):
     finally:
         engine.Clear()
 
+
+def read_pages(pdf, data):
+    from contextlib import ExitStack
+    pages, scanned = [], []
+    with ExitStack() as stack:
+        document = engine = None
+        for n, page in enumerate(pdf.pages):
+            try:
+                text = page.extract_text() or ""
+            except Exception:
+                text = ""
+            if not any(c.isalnum() for c in text):
+                if document is None:
+                    document = pdfium.PdfDocument(data)
+                    stack.callback(document.close)
+                    engine = stack.enter_context(reader())
+                with render_page(document, n) as image:
+                    text = recognize(engine, image)
+                scanned.append(n + 1)
+            pages.append(text)
+    return pages, scanned

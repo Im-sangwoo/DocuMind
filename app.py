@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
+from recognition import read_pages
 from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parent
@@ -74,7 +75,7 @@ def index_pages(pages):
             if len(chunks) > 320:
                 raise HTTPException(413, "더 짧은 문서로 나누어 주세요.")
     if not chunks:
-        raise HTTPException(422, "텍스트가 없습니다. 스캔 문서는 OCR이 필요합니다.")
+        raise HTTPException(422, "문자를 찾지 못했습니다. 선명한 원본으로 다시 시도하세요.")
     matrix = embed([c[1] for c in chunks])
     index = faiss.IndexFlatIP(matrix.shape[1])
     index.add(matrix)
@@ -97,12 +98,12 @@ def upload(file: UploadFile):
             pdf = PdfReader(io.BytesIO(data))
             if pdf.is_encrypted or len(pdf.pages) > 60:
                 raise HTTPException(422, "암호가 없는 60쪽 이하 문서를 선택하세요.")
-            pages = [p.extract_text() or "" for p in pdf.pages]
+            pages, scanned = read_pages(pdf, data)
         except HTTPException:
             raise
         except Exception as exc:
             raise HTTPException(422, "PDF를 읽을 수 없습니다.") from exc
-        return index_pages(pages)
+        return dict(index_pages(pages), ocr_pages=scanned)
 
 
 @app.post("/api/demo")
